@@ -1,4 +1,4 @@
-package com.incidencia.incidencia.enums;
+package com.incidencia.backend.incidencia.enums;
 
 public enum EstadoIncidencia {
   PENDIENTE,
