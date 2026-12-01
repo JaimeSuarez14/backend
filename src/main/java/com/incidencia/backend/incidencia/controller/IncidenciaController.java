@@ -3,9 +3,9 @@ package com.incidencia.backend.incidencia.controller;
 import com.incidencia.backend.incidencia.service.IncidenciaService;
 import com.incidencia.backend.historialIncidencia.dto.HistorialResponseDTO;
 import com.incidencia.backend.incidencia.dto.CambioEstadoRequestDTO;
+import com.incidencia.backend.incidencia.dto.ClasificacionRequestDTO;
 import com.incidencia.backend.incidencia.dto.IncidenciaRequestDTO;
 import com.incidencia.backend.incidencia.dto.IncidenciaResponseDTO;
-import com.incidencia.backend.incidencia.entity.Incidencia;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -28,7 +28,7 @@ public class IncidenciaController {
   // Crear incidencia (Trabajador o Admin)
   @PostMapping
   @PreAuthorize("hasAnyRole('EMPLEADO', 'ADMIN')")
-  public ResponseEntity<Incidencia> crear(@Valid @RequestBody IncidenciaRequestDTO dto) {
+  public ResponseEntity<IncidenciaResponseDTO> crear(@Valid @RequestBody IncidenciaRequestDTO dto) {
     return new ResponseEntity<>(incidenciaService.crearIncidencia(dto), HttpStatus.CREATED);
   }
 
@@ -42,21 +42,21 @@ public class IncidenciaController {
 
    // 2. Listar incidencias con paginación (Admin y Técnicos ven todo. Trabajadores solo las suyas - esto se puede ajustar luego)
     @GetMapping
-    @PreAuthorize("hasAnyRole('TRABAJADOR', 'TECNICO', 'ADMINISTRADOR')")
+    @PreAuthorize("hasAnyRole('EMPLEADO', 'TECNICO', 'ADMIN', 'BOT')")
     public ResponseEntity<Page<IncidenciaResponseDTO>> listar(Pageable pageable) {
         return ResponseEntity.ok(incidenciaService.listarIncidencias(pageable));
     }
 
     // 3. Obtener detalle de una incidencia
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('TRABAJADOR', 'TECNICO', 'ADMINISTRADOR')")
+    @PreAuthorize("hasAnyRole('EMPLEADO', 'TECNICO', 'ADMIN', 'BOT')")
     public ResponseEntity<IncidenciaResponseDTO> obtener(@PathVariable Long id) {
         return ResponseEntity.ok(incidenciaService.obtenerPorId(id));
     }
 
     // 5. Cambiar estado (Técnico y Admin)
     @PatchMapping("/{id}/estado")
-    @PreAuthorize("hasAnyRole('TECNICO', 'ADMINISTRADOR')")
+    @PreAuthorize("hasAnyRole('TECNICO', 'ADMIN')")
     public ResponseEntity<IncidenciaResponseDTO> cambiarEstado(
             @PathVariable Long id, 
             @Valid @RequestBody CambioEstadoRequestDTO dto) {
@@ -65,8 +65,17 @@ public class IncidenciaController {
 
     // 6. Ver historial de la incidencia
     @GetMapping("/{id}/historial")
-    @PreAuthorize("hasAnyRole('TRABAJADOR', 'TECNICO', 'ADMINISTRADOR')")
+    @PreAuthorize("hasAnyRole('EMPLEADO', 'TECNICO', 'ADMIN')")
     public ResponseEntity<List<HistorialResponseDTO>> historial(@PathVariable Long id) {
         return ResponseEntity.ok(incidenciaService.obtenerHistorial(id));
+    }
+
+    // 7. Confirmar o ajustar la clasificación sugerida por la IA (Solo Admin)
+    @PatchMapping("/{id}/clasificacion")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<IncidenciaResponseDTO> actualizarClasificacion(
+            @PathVariable Long id,
+            @Valid @RequestBody ClasificacionRequestDTO dto) {
+        return ResponseEntity.ok(incidenciaService.actualizarClasificacion(id, dto));
     }
 }

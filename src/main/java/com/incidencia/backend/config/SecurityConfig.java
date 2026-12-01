@@ -48,7 +48,8 @@ public class SecurityConfig {
 
             .requestMatchers(
                 "/api/auth/registro",
-                "/api/auth/login")
+                "/api/auth/login",
+                "/api/health")
             .permitAll()
 
             .requestMatchers("/api/auth/perfil").authenticated()

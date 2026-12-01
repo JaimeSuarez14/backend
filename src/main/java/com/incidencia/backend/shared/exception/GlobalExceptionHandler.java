@@ -1,5 +1,6 @@
 package com.incidencia.backend.shared.exception;
 
+import com.incidencia.backend.ia.service.IaNoDisponibleException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -68,6 +69,21 @@ public class GlobalExceptionHandler {
                 respuesta.put("timestamp", LocalDateTime.now());
 
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                                .body(respuesta);
+        }
+
+        @ExceptionHandler(IaNoDisponibleException.class)
+        public ResponseEntity<Map<String, Object>> manejarIaNoDisponible(
+                        IaNoDisponibleException ex) {
+
+                Map<String, Object> respuesta = new HashMap<>();
+
+                respuesta.put("status", 503);
+                respuesta.put("error", "Service Unavailable");
+                respuesta.put("mensaje", ex.getMessage());
+                respuesta.put("timestamp", LocalDateTime.now());
+
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                                 .body(respuesta);
         }
 }

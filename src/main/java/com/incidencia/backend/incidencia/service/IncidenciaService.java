@@ -1,6 +1,7 @@
 package com.incidencia.backend.incidencia.service;
 
 import com.incidencia.backend.incidencia.dto.CambioEstadoRequestDTO;
+import com.incidencia.backend.incidencia.dto.ClasificacionRequestDTO;
 import com.incidencia.backend.incidencia.dto.IncidenciaRequestDTO;
 import com.incidencia.backend.incidencia.dto.IncidenciaResponseDTO;
 import com.incidencia.backend.incidencia.entity.*;
@@ -27,11 +28,19 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class IncidenciaService {
+
+  /** Tiempo máximo de atención por prioridad, alineado con el bot RPA. */
+  private static final Map<PrioridadIncidencia, Long> SLA_HORAS = Map.of(
+      PrioridadIncidencia.CRITICA, 8L,
+      PrioridadIncidencia.ALTA, 24L,
+      PrioridadIncidencia.MEDIA, 48L,
+      PrioridadIncidencia.BAJA, 72L);
 
   private final IncidenciaRepository incidenciaRepository;
   private final AsignacionRepository asignacionRepository;
@@ -40,7 +49,7 @@ public class IncidenciaService {
   private final CategoriaRepository categoriaRepository;
 
   @Transactional
-  public Incidencia crearIncidencia(IncidenciaRequestDTO dto) {
+  public IncidenciaResponseDTO crearIncidencia(IncidenciaRequestDTO dto) {
     // 1. Obtener el usuario autenticado (el que crea la incidencia)
     String username = SecurityContextHolder.getContext().getAuthentication().getName();
     Usuario usuario = usuarioRepository.findByUsername(username)
@@ -57,7 +66,9 @@ public class IncidenciaService {
     incidencia.setDescripcion(dto.descripcion());
     incidencia.setUsuario(usuario);
     incidencia.setCategoria(categoria);
-    incidencia.setPrioridad(dto.prioridad() != null ? dto.prioridad() : PrioridadIncidencia.MEDIA);
+    PrioridadIncidencia prioridad = dto.prioridad() != null ? dto.prioridad() : PrioridadIncidencia.MEDIA;
+    incidencia.setPrioridad(prioridad);
+    incidencia.setFechaLimite(calcularFechaLimite(OffsetDateTime.now(), prioridad));
     incidencia.setEstado(EstadoIncidencia.PENDIENTE);
 
     incidenciaRepository.save(incidencia);
@@ -65,7 +76,7 @@ public class IncidenciaService {
     // 4. Registrar en el historial (Auditoría)
     registrarHistorial(incidencia, null, EstadoIncidencia.PENDIENTE, usuario, ActorTipo.USUARIO, "Incidencia creada.");
 
-    return incidencia;
+    return mapToDTO(incidencia);
   }
 
   @Transactional
@@ -123,6 +134,11 @@ public class IncidenciaService {
     return "INC-" + year + "-" + random;
   }
 
+  private OffsetDateTime calcularFechaLimite(OffsetDateTime base, PrioridadIncidencia prioridad) {
+    long horas = SLA_HORAS.getOrDefault(prioridad, 48L);
+    return base.plusHours(horas);
+  }
+
   @Transactional(readOnly = true)
   public Page<IncidenciaResponseDTO> listarIncidencias(Pageable pageable) {
     return incidenciaRepository.findAll(pageable).map(this::mapToDTO);
@@ -162,6 +178,43 @@ public class IncidenciaService {
 
     registrarHistorial(incidencia, estadoAnterior, dto.nuevoEstado(), usuario, ActorTipo.USUARIO,
         dto.comentario() != null ? dto.comentario() : "Cambio de estado.");
+
+    return mapToDTO(incidencia);
+  }
+
+  /**
+   * Confirma o ajusta la categoría y prioridad de una incidencia. Se usa
+   * después de una sugerencia de IA para que el administrador valide el
+   * resultado antes de aplicarlo (RF04 / sección 7.8 del informe).
+   */
+  @Transactional
+  public IncidenciaResponseDTO actualizarClasificacion(Long id, ClasificacionRequestDTO dto) {
+    Incidencia incidencia = incidenciaRepository.findById(id)
+        .orElseThrow(() -> new EntityNotFoundException("Incidencia no encontrada"));
+
+    var categoria = categoriaRepository.findById(dto.categoriaId())
+        .orElseThrow(() -> new EntityNotFoundException("Categoría no encontrada"));
+
+    String clasificacionAnterior = (incidencia.getCategoria() != null
+        ? incidencia.getCategoria().getNombre()
+        : "Sin categoría") + " / " + incidencia.getPrioridad();
+
+    incidencia.setCategoria(categoria);
+    incidencia.setPrioridad(dto.prioridad());
+    if (incidencia.getFechaResolucion() == null) {
+      OffsetDateTime base = incidencia.getFechaCreacion() != null
+          ? incidencia.getFechaCreacion()
+          : OffsetDateTime.now();
+      incidencia.setFechaLimite(calcularFechaLimite(base, dto.prioridad()));
+    }
+    incidenciaRepository.save(incidencia);
+
+    String username = SecurityContextHolder.getContext().getAuthentication().getName();
+    Usuario usuario = usuarioRepository.findByUsername(username).orElse(null);
+
+    registrarHistorial(incidencia, incidencia.getEstado(), incidencia.getEstado(), usuario, ActorTipo.USUARIO,
+        "Clasificación actualizada de [" + clasificacionAnterior + "] a ["
+            + categoria.getNombre() + " / " + dto.prioridad() + "]");
 
     return mapToDTO(incidencia);
   }

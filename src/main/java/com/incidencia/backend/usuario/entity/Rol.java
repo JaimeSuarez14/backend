@@ -26,4 +26,11 @@ public class Rol {
 
   @Column(name = "fecha_creacion", nullable = false)
   private OffsetDateTime fechaCreacion;
+
+  @PrePersist
+  void onCreate() {
+    if (fechaCreacion == null) {
+      fechaCreacion = OffsetDateTime.now();
+    }
+  }
 }
