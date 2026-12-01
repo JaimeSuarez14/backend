@@ -59,4 +59,10 @@ public class NotificacionController {
   public ResponseEntity<NotificacionResponseDTO> marcarLeida(@PathVariable Long id) {
     return ResponseEntity.ok(notificacionService.marcarLeida(id));
   }
+
+  @PatchMapping("/notificaciones/leidas")
+  @PreAuthorize("hasAnyRole('TECNICO', 'ADMIN')")
+  public ResponseEntity<Map<String, Long>> marcarTodasLeidas() {
+    return ResponseEntity.ok(Map.of("actualizadas", notificacionService.marcarTodasLeidas()));
+  }
 }

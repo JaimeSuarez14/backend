@@ -90,6 +90,14 @@ public class NotificacionService {
     return mapToDTO(notificacionRepository.save(notificacion));
   }
 
+  @Transactional
+  public long marcarTodasLeidas() {
+    List<Notificacion> pendientes = notificacionRepository.findByLeidaFalse();
+    pendientes.forEach(notificacion -> notificacion.setLeida(true));
+    notificacionRepository.saveAll(pendientes);
+    return pendientes.size();
+  }
+
   private Usuario resolverDestinatario(Long incidenciaId, Long destinatarioId) {
     if (destinatarioId != null) {
       return usuarioRepository.findById(destinatarioId)

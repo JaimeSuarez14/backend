@@ -13,5 +13,7 @@ public interface NotificacionRepository extends JpaRepository<Notificacion, Long
 
   Page<Notificacion> findAllByOrderByFechaCreacionDesc(Pageable pageable);
 
+  List<Notificacion> findByLeidaFalse();
+
   long countByLeidaFalse();
 }

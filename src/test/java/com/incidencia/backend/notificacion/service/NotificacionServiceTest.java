@@ -130,6 +130,25 @@ class NotificacionServiceTest {
   }
 
   @Test
+  void marcaTodasLasNotificacionesComoLeidas() {
+    Notificacion primera = new Notificacion();
+    primera.setId(1L);
+    primera.setLeida(false);
+    Notificacion segunda = new Notificacion();
+    segunda.setId(2L);
+    segunda.setLeida(false);
+
+    when(notificacionRepository.findByLeidaFalse()).thenReturn(List.of(primera, segunda));
+
+    long actualizadas = service().marcarTodasLeidas();
+
+    assertEquals(2, actualizadas);
+    assertTrue(primera.getLeida());
+    assertTrue(segunda.getLeida());
+    verify(notificacionRepository).saveAll(List.of(primera, segunda));
+  }
+
+  @Test
   void marcaUnaNotificacionComoLeida() {
     Notificacion notificacion = new Notificacion();
     notificacion.setId(4L);
